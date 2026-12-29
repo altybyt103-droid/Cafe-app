@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>جولة داخل الكوفي</title>
+<meta name="claude:search" content="جولة ثلاثية الأبعاد داخل موديل كوفي من SketchUp بمنظور العين. تمشي بالأسهم أو بعصا تحكم على الجوال وتمشي داخل المكان وتصطدم بالجدران. خلفية فاتحة مع شاشة تحميل وأزرار بسيطة، يشبه ألعاب المشي من منظور الشخص الأول.">
+<style>
+/* VOICE: هادئ وعملي — المكان هو البطل
+   IDEA: لعبة مشي بسيطة داخل مكان حقيقي
+   PICTURE: المشهد ثلاثي الأبعاد يملأ الشاشة كاملة
+   COLOUR and TYPE: أبيض وأسود شفاف فوق المشهد، لمسة ذهبية؛ خط Tajawal
+   LAYOUT: مشهد كامل، أدوات صغيرة في الزوايا، عصا تحكم أسفل اليسار */
+:root{color-scheme:light dark;--ink:#16120d;--gold:#c9a45c;--glass:rgba(255,255,255,.82)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#e9e6df;font-family:Tajawal,system-ui,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;touch-action:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#e9e6df;z-index:5;transition:opacity .5s}
+#load .box{width:min(340px,86vw);text-align:center}
+#load h1{font-size:30px;margin:0 0 6px;font-weight:800}
+#load p{margin:0 0 18px;font-size:16px;opacity:.7}
+.bar{height:8px;border-radius:9px;background:rgba(0,0,0,.08);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--gold);border-radius:9px}
+#pct{margin-top:10px;font-size:14px;opacity:.65;font-variant-numeric:tabular-nums}
+.hud{position:fixed;z-index:3;display:flex;gap:8px}
+#top{top:max(12px,env(safe-area-inset-top));right:12px;left:12px;justify-content:space-between;align-items:flex-start;pointer-events:none}
+#top>*{pointer-events:auto}
+.btn{min-height:44px;padding:0 16px;border:0;border-radius:14px;background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font:700 15px Tajawal,sans-serif;color:var(--ink);box-shadow:0 4px 18px rgba(0,0,0,.12);cursor:pointer}
+.btn:focus-visible{outline:3px solid var(--gold)}
+#help{background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:14px;padding:10px 14px;font-size:14px;line-height:1.6;box-shadow:0 4px 18px rgba(0,0,0,.12);max-width:270px}
+#help b{color:#8a6a2e}
+#joy{position:fixed;left:max(22px,env(safe-area-inset-left));bottom:max(26px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.35);border:2px solid rgba(255,255,255,.7);z-index:3;display:none;touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.touch #joy{display:block}
+.touch .kb{display:none}
+.nokb{display:none}.touch .nokb{display:inline}
+</style>
+<canvas id="c"></canvas>
+<div id="load"><div class="box"><h1>جولة داخل الكوفي</h1><p>نجهّز لك المكان…</p><div class="bar"><i id="bar"></i></div><div id="pct">0 ميجا</div></div></div>
+<div id="top" class="hud">
+ <div id="help"><span class="kb"><b>الأسهم</b> للمشي واللف · <b>Shift</b> للجري<br>اسحب بالماوس عشان تطالع فوق وتحت</span><span class="nokb"><b>العصا</b> تحت للمشي واللف<br>اسحب بإصبعك على الشاشة عشان تطالع حولك</span></div>
+ <div style="display:flex;gap:8px;flex-direction:column">
+    <button class="btn" id="reset">ارجع للبداية</button>
+ </div>
+</div>
+<div id="joy"><div id="knob"></div></div>
+
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+<script>
+addEventListener("error",e=>{const p=document.getElementById("pct");if(p)p.textContent="ما قدر يفتح: "+(e.message||"تحميل ناقص")},true);
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from './lib/GLTFLoader.js';
+import {MeshoptDecoder} from './lib/meshopt_decoder.module.js';
+import {computeBoundsTree,acceleratedRaycast} from './lib/bvh.module.js';
+THREE.BufferGeometry.prototype.computeBoundsTree=computeBoundsTree;
+THREE.Mesh.prototype.raycast=acceleratedRaycast;
+{
+const isTouch=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+if(isTouch)document.body.classList.add('touch');
+const canvas=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:!isTouch,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,isTouch?1.5:2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xe9e6df);
+const cam=new THREE.PerspectiveCamera(65,1,0.05,200);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a7f70,1.9));
+const sun=new THREE.DirectionalLight(0xfff3e0,1.1);sun.position.set(6,12,4);scene.add(sun);
+function size(){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+
+/* --- the person --- */
+const person=new THREE.Group();
+const skin=new THREE.MeshLambertMaterial({color:0xc79b78}),shirt=new THREE.MeshLambertMaterial({color:0x2f3b4a}),pants=new THREE.MeshLambertMaterial({color:0x1d1d22}),thobe=new THREE.MeshLambertMaterial({color:0xf2f0ea});
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.2,0.62,6,12),thobe);body.position.y=1.05;person.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(0.13,16,12),skin);head.position.y=1.62;person.add(head);
+const shm=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.17,0.06,16),new THREE.MeshLambertMaterial({color:0xb03a3a}));shm.position.y=1.72;person.add(shm);
+const legGeo=new THREE.CapsuleGeometry(0.075,0.5,4,8);legGeo.translate(0,-0.32,0);
+const legL=new THREE.Mesh(legGeo,pants),legR=new THREE.Mesh(legGeo,pants);legL.position.set(0.09,0.72,0);legR.position.set(-0.09,0.72,0);person.add(legL,legR);
+const armGeo=new THREE.CapsuleGeometry(0.06,0.48,4,8);armGeo.translate(0,-0.28,0);
+const armL=new THREE.Mesh(armGeo,thobe),armR=new THREE.Mesh(armGeo,thobe);armL.position.set(0.27,1.38,0);armR.position.set(-0.27,1.38,0);person.add(armL,armR);
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(0.32,24),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.18,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=0.02;person.add(shadow);
+scene.add(person);person.visible=false;
+
+/* --- state --- */
+const st={x:0,z:0,y:0,yaw:0,vy:0,camYaw:0,camPitch:0.32,first:true,start:null};
+const keys={};
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault()});
+addEventListener('keyup',e=>{keys[e.code]=false});
+let joy={x:0,y:0};
+{ const j=document.getElementById('joy'),k=document.getElementById('knob');let id=null;
+  const mv=e=>{const r=j.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const m=Math.hypot(dx,dy),R=r.width/2-12;if(m>R){dx*=R/m;dy*=R/m}k.style.transform=`translate(${dx}px,${dy}px)`;joy={x:dx/R,y:dy/R}};
+  j.addEventListener('pointerdown',e=>{id=e.pointerId;j.setPointerCapture(id);mv(e)});
+  j.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e)});
+  const up=e=>{if(e.pointerId!==id)return;id=null;k.style.transform='';joy={x:0,y:0}};
+  j.addEventListener('pointerup',up);j.addEventListener('pointercancel',up);}
+{ let drag=null;
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault()},{once:true});
+  canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};canvas.setPointerCapture(e.pointerId)});
+  canvas.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;st.camYaw-=dx*0.005;st.camPitch=Math.max(-0.6,Math.min(1.2,st.camPitch+dy*0.004));if(st.first){st.yaw=st.camYaw}});
+  const end=()=>drag=null;canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);}
+document.getElementById('reset').onclick=()=>{if(st.start){Object.assign(st,{x:st.start.x,z:st.start.z,y:st.start.y,vy:0,yaw:st.start.yaw,camYaw:st.start.yaw})}};
+
+/* --- load the café --- */
+let colliders=[];
+const ray=new THREE.Raycaster();ray.firstHitOnly=true;
+function hit(o,d,far){ray.set(o,d);ray.far=far;const h=ray.intersectObjects(colliders,false);return h.length?h[0]:null}
+const bar=document.getElementById('bar'),pct=document.getElementById('pct');
+const parts=['cafe1.json','cafe2.json'],TOTAL=15958438,got=[0,0];let done=0;
+const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
+// each model is a GLB stored as base64 text, so it loads for every visitor
+async function getModel(u,onProgress){
+  const res=await fetch(u);if(!res.ok)throw new Error(res.status);
+  const rd=res.body.getReader(),chunks=[];let loaded=0;
+  for(;;){const{done:end,value}=await rd.read();if(end)break;chunks.push(value);loaded+=value.length;onProgress({loaded})}
+  const list=JSON.parse(await new Blob(chunks).text());
+  const bins=list.map(s=>{const t=atob(s),a=new Uint8Array(t.length);for(let i=0;i<t.length;i++)a[i]=t.charCodeAt(i);return a});
+  return loader.parseAsync(await new Blob(bins).arrayBuffer(),'');
+}
+const load=(u,ok,progress,bad)=>getModel(u,progress).then(ok).catch(bad);
+parts.forEach((u,k)=>load(u,g=>{
+  const root=g.scene;
+  root.traverse(o=>{if(o.isMesh){
+    const m=o.material;const nm=new THREE.MeshLambertMaterial({color:m.color,map:m.map,transparent:m.transparent,opacity:m.opacity,alphaTest:m.alphaTest,side:THREE.DoubleSide});
+    if(nm.map)nm.map.anisotropy=isTouch?1:4;o.material=nm;o.geometry.computeVertexNormals();
+  }});
+  scene.add(root);root.updateMatrixWorld(true);
+  const mine=[];root.traverse(o=>{if(o.isMesh){o.geometry.computeBoundsTree();mine.push(o)}});
+  pending.push(...mine);
+  if(++done===parts.length){colliders=pending;findStart();const L=document.getElementById('load');L.style.opacity=0;setTimeout(()=>L.remove(),600)}
+},ev=>{got[k]=ev.loaded;const t=got[0]+got[1];pct.textContent=(t/1e6).toFixed(1)+' من '+(TOTAL/1e6).toFixed(1)+' ميجا';bar.style.width=Math.min(100,t/TOTAL*100)+'%'},
+err=>{pct.textContent='صار خطأ في التحميل: '+(err&&err.message||err)}));
+const pending=[];
+
+const DOWN=new THREE.Vector3(0,-1,0),UP=new THREE.Vector3(0,1,0);
+function groundAt(x,z,fromY){const h=hit(new THREE.Vector3(x,fromY,z),DOWN,fromY+2);return h?h.point.y:null}
+function findStart(){
+  let best=null;
+  for(let r=0;r<12&&!best;r+=0.5){for(let a=0;a<Math.PI*2&&!best;a+=Math.PI/8){
+    const x=Math.cos(a)*r,z=Math.sin(a)*r;
+    const g=groundAt(x,z,2.4);if(g===null||g>1.2||g<-0.3)continue;
+    const o=new THREE.Vector3(x,g+0.15,z);const up=hit(o,UP,1.9);if(up)continue;
+    let free=true;for(let b=0;b<Math.PI*2;b+=Math.PI/4){if(hit(new THREE.Vector3(x,g+1,z),new THREE.Vector3(Math.cos(b),0,Math.sin(b)),0.45)){free=false;break}}
+    if(free)best={x,z,y:g};
+  }}
+  if(!best)best={x:0,z:0,y:groundAt(0,0,2.4)??0};
+  best.yaw=Math.PI*1.5;st.start=best;Object.assign(st,{x:best.x,z:best.z,y:best.y,yaw:best.yaw,camYaw:best.yaw});
+}
+
+/* --- loop --- */
+const clock=new THREE.Clock();let walkT=0;
+const tmp=new THREE.Vector3();
+function step(dt){
+  let fwd=0,turn=0,strafe=0;
+  if(keys.ArrowUp||keys.KeyW)fwd+=1;if(keys.ArrowDown||keys.KeyS)fwd-=1;
+  if(keys.ArrowLeft||keys.KeyA)turn+=1;if(keys.ArrowRight||keys.KeyD)turn-=1;
+  if(joy.x||joy.y){
+    if(Math.abs(joy.y)>0.12)fwd=-joy.y;
+    if(Math.abs(joy.x)>0.12)turn=-joy.x;
+  }
+  if(turn){st.yaw+=turn*dt*2.0}
+  if(st.first)st.camYaw=st.yaw;
+  const speed=(keys.ShiftLeft||keys.ShiftRight?3.2:1.6)*fwd;
+  if(speed){
+    const dir=new THREE.Vector3(-Math.sin(st.yaw),0,-Math.cos(st.yaw));if(speed<0)dir.negate();
+    const dist=Math.abs(speed)*dt;
+    // check walls at knee and chest height
+    let blocked=false;for(const hy of[0.45,1.1,1.6]){const h=hit(new THREE.Vector3(st.x,st.y+hy,st.z),dir,dist+0.3);if(h){blocked=true;break}}
+    if(!blocked){const nx=st.x+dir.x*dist,nz=st.z+dir.z*dist;const g=groundAt(nx,nz,st.y+0.55);
+      if(g!==null&&g-st.y<0.42){st.x=nx;st.z=nz}else if(g===null){st.x=nx;st.z=nz}}
+    else{ // slide along the wall
+      for(const s of[1,-1]){const sd=new THREE.Vector3(-dir.z*s,0,dir.x*s);const d2=new THREE.Vector3().addVectors(dir,sd).normalize();
+        if(!hit(new THREE.Vector3(st.x,st.y+1.1,st.z),d2,dist+0.3)&&!hit(new THREE.Vector3(st.x,st.y+0.45,st.z),d2,dist+0.3)){st.x+=d2.x*dist*0.7;st.z+=d2.z*dist*0.7;break}}}
+    walkT+=dt*Math.abs(speed)*4.2;
+  } else walkT*=0.85;
+  // gravity / steps
+  const g=groundAt(st.x,st.z,st.y+0.55);
+  if(g!==null&&st.y<=g+0.02){st.y=g;st.vy=0}else{st.vy-=9.8*dt;st.y+=st.vy*dt;if(g!==null&&st.y<g){st.y=g;st.vy=0}if(st.y<-5&&st.start){Object.assign(st,{x:st.start.x,z:st.start.z,y:st.start.y,vy:0})}}
+  // pose the person
+  person.position.set(st.x,st.y,st.z);person.rotation.y=st.yaw;
+  const sw=Math.sin(walkT)*0.55*Math.min(1,Math.abs(speed));
+  legL.rotation.x=sw;legR.rotation.x=-sw;armL.rotation.x=-sw*0.8;armR.rotation.x=sw*0.8;body.position.y=1.05+Math.abs(Math.sin(walkT))*0.03;
+  // camera
+  const eye=new THREE.Vector3(st.x,st.y+1.62,st.z);
+  if(st.first){
+    cam.position.copy(eye);
+    tmp.set(-Math.sin(st.camYaw)*Math.cos(st.camPitch-0.32),-Math.sin(st.camPitch-0.32),-Math.cos(st.camYaw)*Math.cos(st.camPitch-0.32));
+    cam.lookAt(eye.clone().add(tmp));
+  }else{
+    const back=new THREE.Vector3(Math.sin(st.camYaw)*Math.cos(st.camPitch),Math.sin(st.camPitch),Math.cos(st.camYaw)*Math.cos(st.camPitch));
+    let d=2.8;const h=hit(eye,back,d);if(h)d=Math.max(0.35,h.distance-0.15);
+    cam.position.copy(eye).addScaledVector(back,d);
+    cam.lookAt(eye.x,eye.y-0.15,eye.z);
+    person.visible=d>0.5;
+  }
+}
+function lerpAngle(a,b,t){let d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*t}
+renderer.setAnimationLoop(()=>{const dt=Math.min(0.05,clock.getDelta());if(colliders.length)step(dt);renderer.render(scene,cam)});
+}
+</script>
+</body>
+</html>
