@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>جولة داخل الكوفي</title>
-<meta name="claude:search" content="جولة ثلاثية الأبعاد داخل موديل كوفي من SketchUp بمنظور العين. تمشي بالأسهم أو بعصا تحكم على الجوال وتمشي داخل المكان وتصطدم بالجدران. خلفية فاتحة مع شاشة تحميل وأزرار بسيطة، يشبه ألعاب المشي من منظور الشخص الأول.">
+<meta name="claude:search" content="جولة ثلاثية الأبعاد داخل موديل كوفي من SketchUp بمنظور العين. تمشي بالأسهم أو بعصا تحكم على الجوال وتمشي داخل المكان وتصطدم بالجدران، وفيها زر يطلعك برا المبنى تلف حوله وتشوف الواجهة. خلفية فاتحة مع شاشة تحميل وأزرار بسيطة، يشبه ألعاب المشي من منظور الشخص الأول.">
 <style>
 /* VOICE: هادئ وعملي — المكان هو البطل
    IDEA: لعبة مشي بسيطة داخل مكان حقيقي
@@ -31,7 +31,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#e9e6df;font-family:Ta
 .hud{position:fixed;z-index:3;display:flex;gap:8px}
 #top{top:max(12px,env(safe-area-inset-top));right:12px;left:12px;justify-content:space-between;align-items:flex-start;pointer-events:none}
 #top>*{pointer-events:auto}
-.btn{min-height:44px;padding:0 16px;border:0;border-radius:14px;background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font:700 15px Tajawal,sans-serif;color:var(--ink);box-shadow:0 4px 18px rgba(0,0,0,.12);cursor:pointer}
+.btn{white-space:nowrap;flex:none;min-height:44px;padding:0 16px;border:0;border-radius:14px;background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font:700 15px Tajawal,sans-serif;color:var(--ink);box-shadow:0 4px 18px rgba(0,0,0,.12);cursor:pointer}
 .btn:focus-visible{outline:3px solid var(--gold)}
 #help{background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:14px;padding:10px 14px;font-size:14px;line-height:1.6;box-shadow:0 4px 18px rgba(0,0,0,.12);max-width:270px}
 #help b{color:#8a6a2e}
@@ -39,13 +39,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#e9e6df;font-family:Ta
 #knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 4px 14px rgba(0,0,0,.2)}
 .touch #joy{display:block}
 .touch .kb{display:none}
-.nokb{display:none}.touch .nokb{display:inline}
+.nokb,.out{display:none}.touch .nokb{display:inline}
+.outside .kb,.outside .nokb,.outside #joy{display:none}.outside .out{display:inline}
 </style>
 <canvas id="c"></canvas>
 <div id="load"><div class="box"><h1>جولة داخل الكوفي</h1><p>نجهّز لك المكان…</p><div class="bar"><i id="bar"></i></div><div id="pct">0 ميجا</div></div></div>
 <div id="top" class="hud">
- <div id="help"><span class="kb"><b>الأسهم</b> للمشي واللف · <b>Shift</b> للجري<br>اسحب بالماوس عشان تطالع فوق وتحت</span><span class="nokb"><b>العصا</b> تحت للمشي واللف<br>اسحب بإصبعك على الشاشة عشان تطالع حولك</span></div>
+ <div id="help"><span class="out"><b>اسحب</b> عشان تلف حول الكوفي<br><b>قرّب وبعّد</b> بإصبعين أو بعجلة الماوس</span><span class="kb"><b>الأسهم</b> للمشي واللف · <b>Shift</b> للجري<br>اسحب بالماوس عشان تطالع فوق وتحت</span><span class="nokb"><b>العصا</b> تحت للمشي واللف<br>اسحب بإصبعك على الشاشة عشان تطالع حولك</span></div>
  <div style="display:flex;gap:8px;flex-direction:column">
+    <button class="btn" id="view" aria-pressed="false">شوفه من برا</button>
     <button class="btn" id="reset">ارجع للبداية</button>
  </div>
 </div>
@@ -105,9 +107,32 @@ let joy={x:0,y:0};
 { let drag=null;
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault()},{once:true});
   canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};canvas.setPointerCapture(e.pointerId)});
-  canvas.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;st.camYaw-=dx*0.005;st.camPitch=Math.max(-0.6,Math.min(1.2,st.camPitch+dy*0.004));if(st.first){st.yaw=st.camYaw}});
+  canvas.addEventListener('pointermove',e=>{if(outside||!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;st.camYaw-=dx*0.005;st.camPitch=Math.max(-0.6,Math.min(1.2,st.camPitch+dy*0.004));if(st.first){st.yaw=st.camYaw}});
   const end=()=>drag=null;canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);}
-document.getElementById('reset').onclick=()=>{if(st.start){Object.assign(st,{x:st.start.x,z:st.start.z,y:st.start.y,vy:0,yaw:st.start.yaw,camYaw:st.start.yaw})}};
+/* --- outside view: orbit around the whole building --- */
+let outside=false;
+const CENTER=new THREE.Vector3(0,2.2,9.3),HALF=11.5; // building middle and half width in metres
+const orb={yaw:0,pitch:0,zoom:1};
+function resetOrbit(){orb.yaw=Math.PI+0.45;orb.pitch=0.24;orb.zoom=1}
+resetOrbit();
+{ const pts=new Map();let gap=0;
+  const spread=()=>{const[a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+  const zoomBy=k=>{orb.zoom=Math.max(0.45,Math.min(1.8,orb.zoom*k))};
+  canvas.addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===2)gap=spread()});
+  canvas.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+    if(!outside)return;
+    if(pts.size===2){const g=spread();if(g>0&&gap>0)zoomBy(gap/g);gap=g}
+    else if(pts.size===1){orb.yaw-=dx*0.006;orb.pitch=Math.max(0.03,Math.min(1.35,orb.pitch+dy*0.005))}});
+  const end=e=>pts.delete(e.pointerId);canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
+  canvas.addEventListener('wheel',e=>{if(outside){e.preventDefault();zoomBy(Math.exp(e.deltaY*0.001))}},{passive:false});}
+function orbitCamera(){
+  const half=Math.tan(cam.fov*Math.PI/360),d=Math.max(20,HALF/(half*cam.aspect))*orb.zoom;
+  cam.position.set(CENTER.x+Math.sin(orb.yaw)*Math.cos(orb.pitch)*d,CENTER.y+Math.sin(orb.pitch)*d,CENTER.z+Math.cos(orb.yaw)*Math.cos(orb.pitch)*d);
+  cam.lookAt(CENTER);
+}
+const viewBtn=document.getElementById('view');
+viewBtn.onclick=()=>{outside=!outside;person.visible=false;document.body.classList.toggle('outside',outside);viewBtn.setAttribute('aria-pressed',outside);viewBtn.textContent=outside?'ادخل الكوفي':'شوفه من برا';if(outside)resetOrbit()};
+document.getElementById('reset').onclick=()=>{if(outside){resetOrbit();return}if(st.start){Object.assign(st,{x:st.start.x,z:st.start.z,y:st.start.y,vy:0,yaw:st.start.yaw,camYaw:st.start.yaw})}};
 
 /* --- load the café --- */
 let colliders=[];
@@ -203,7 +228,7 @@ function step(dt){
   }
 }
 function lerpAngle(a,b,t){let d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*t}
-renderer.setAnimationLoop(()=>{const dt=Math.min(0.05,clock.getDelta());if(colliders.length)step(dt);renderer.render(scene,cam)});
+renderer.setAnimationLoop(()=>{const dt=Math.min(0.05,clock.getDelta());if(outside)orbitCamera();else if(colliders.length)step(dt);renderer.render(scene,cam)});
 }
 </script>
 </body>
